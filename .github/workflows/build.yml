@@ -1,0 +1,33 @@
+name: Build SPARO OS
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build the ISO in Debian 13
+        run: |
+          docker run --rm --privileged -v "$PWD:/repo" debian:trixie bash -c '
+            apt-get update && apt-get install -y unzip &&
+            unzip -q /repo/sparo-os.zip -d /build &&
+            cd /build/sparo-os && ./build.sh
+            status=$?
+            mkdir -p /repo/out
+            cp /build/sparo-os/build.log /build/sparo-os/*.iso /repo/out/ 2>/dev/null
+            exit $status'
+
+      - name: Save the ISO and build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sparo-os
+          path: out/
+          compression-level: 0
